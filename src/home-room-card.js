@@ -73,7 +73,7 @@ const HRC_CSS = `:host{display:block}
 .rc .md.off .mctl{opacity:.4;pointer-events:none}
 .rc .cams{flex:0 0 auto;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}.rc .cams .head{display:none}
 .rc .camgrid{display:grid;grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:210px;gap:10px;flex:0 0 auto;min-height:0 !important}.rc .camgrid .cam,.rc .camgrid .cam.big{grid-column:auto;grid-row:auto;min-height:0}
-.rc .vac,.rc .carc{flex:0 0 auto}.rc .carc.multi{padding:12px 14px;gap:10px}
+.rc .vac,.rc .prn,.rc .carc{flex:0 0 auto}.rc .prn{display:flex;align-items:center;gap:10px;padding:10px 12px 12px;cursor:pointer;min-width:0}.rc .carc.multi{padding:12px 14px;gap:10px}
 @media (min-width:600px){.rc .camgrid{grid-template-columns:1fr 1fr}}
 .rc .rcols,.rc .rcl,.rc .rcr{display:flex;flex-direction:column;gap:10px;min-width:0}.rc .rcols.solo>.rcl{display:none}
 @media (min-width:601px){.rc .rcw{max-width:980px}.rc .ov{position:fixed}.rc #floors .g2{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -98,7 +98,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         weather: c.weather || 'weather.none',
         cameras: c.room ? ids(r.cameras) : [],
         media_players: c.room ? (r.media || []).map(m => typeof m === 'string' ? m : m.entity) : (c.media_players || []),
-        cars: c.room ? r.cars || [] : c.cars || [], vacuum: c.room ? r.vacuum || null : null, doorbell: c.room ? r.doorbell || null : null,
+        cars: c.room ? r.cars || [] : c.cars || [], vacuum: c.room ? r.vacuum || null : null, printer: c.room ? r.printer || null : (c.printer || null), doorbell: c.room ? r.doorbell || null : null,
         heating: c.room ? (r.climate ? [{ entity: r.climate, name: r.climate_name || c.room.name }] : []) : (c.heating || []), lights: [], calendars: c.calendars || [], tfl_lines: c.tfl_lines || [], energy: c.room ? null : c.energy || null, world_clocks: c.world_clocks || []
       }));
       this._mode = c.rooms ? 'home' : 'room'; this._wl = this._mode === 'home' && c.layout === 'widgets'; this._hist = {}; this._histAt = 0;
@@ -134,6 +134,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         ${(r.sensors || []).length ? '<div class="g2" id="sns"></div>' : ''}
         ${(r.values || []).length ? '<div class="g2" id="vals"></div>' : ''}
         ${c.vacuum ? '<div class="card vac" id="vac" data-act="vac"></div>' : ''}
+        ${c.printer ? '<div class="card prn" id="prn" data-act="prn"></div>' : ''}
         ${this._cars.length ? `<div class="card carc${this._cars.length > 1 ? ' multi' : ''}" id="car"${this._cars.length > 1 ? '' : ' data-act="car" data-i="0"'}></div>` : ''}
         ${c.media_players.length ? '<div id="mds" style="display:flex;flex-direction:column;gap:10px"></div>' : ''}</div></div>`;
       s.innerHTML = `<style>${window.__HPC_CSS || ''}</style><style>${window.__HPC_CSS2 || ''}</style><style>${HRC_CSS}</style><div class="root rc${this._wl ? ' wl' : ''}"><div class="rcw">${body}</div>
@@ -143,6 +144,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         <div class="ov" id="carov" data-act="closebg"><div class="pop" id="carpop"></div></div>
         <div class="ov" id="alov" data-act="closebg"><div class="pop apop" id="alpop"></div></div>
         <div class="ov" id="vacov" data-act="closebg"><div class="pop" id="vacpop"></div></div>
+        <div class="ov" id="prnov" data-act="closebg"><div class="pop" id="prnpop"></div></div>
         <div class="ov frmov" id="frmov" data-act="closefrm"><div class="pop frmpop" id="frmpop" data-act="noop"></div></div>
         <div class="ov camov" id="camov" data-act="closebg"><div class="pop" id="campop"></div></div>
         <div class="ov" id="pplov" data-act="closebg"><div class="pop" id="pplpop"></div></div>
@@ -207,6 +209,7 @@ customElements.whenDefined('home-panel-card').then(() => {
       if (this._pplOpen != null && sg !== this._sig.pplp) { this._sig.pplp = sg; this._renderPeoplePop(); }
       if (this._cars.length) { const vs = JSON.stringify([window.__HPC_HVSIG(this), this._cars.map(k => Object.keys(k).map(x => { const e = typeof k[x] === 'string' && this._st(k[x]); return e && [e.state, e.last_updated]; }))]); if (vs !== this._sig.car) { this._sig.car = vs; this._renderCar(); if (this._carOpen) this._renderCarPop(); } }
       if (this._c.vacuum) { const V = this._c.vacuum, vs = JSON.stringify([V.entity, V.mode, V.state, V.error].map(id => { const e = id && this._st(id); return e && [e.state, e.attributes.fan_speed]; })); if (vs !== this._sig.vac) { this._sig.vac = vs; this._renderVac(); if (this._vacOpen) this._renderVacPop(); } }
+      this._prnUpd();
       if (this._c.cameras.length) { const cs = JSON.stringify(this._c.cameras.map(c => { const e = this._st(c.entity), mo = c.motion && this._st(c.motion); return [e && e.state, mo && mo.state, mo && mo.last_changed]; })); if (cs !== this._sig.cams) { this._sig.cams = cs; this._updateCams(); } }
       if (this._npOpen) this._renderNp();
       if (this._mode === 'room' && Date.now() - this._histAt > 600000) this._fetchHist();
@@ -376,7 +379,7 @@ customElements.whenDefined('home-panel-card').then(() => {
       if ($('sns')) $('sns').innerHTML = ids(r.sensors).map(x => this._sensorCard(x)).join('');
       if ($('vals')) $('vals').innerHTML = ids(r.values).map(x => this._valueCard(x)).join('');
       if ($('mds')) $('mds').innerHTML = (r.media || []).map(m => this._mediaCard(typeof m === 'string' ? { entity: m } : m)).join('');
-      if ($('devh')) $('devh').hidden = !(r.climate || lts.length || (r.switches || []).length || (r.remotes || []).length || (r.sensors || []).length || (r.values || []).length || c.vacuum || this._cars.length || c.media_players.length);
+      if ($('devh')) $('devh').hidden = !(r.climate || lts.length || (r.switches || []).length || (r.remotes || []).length || (r.sensors || []).length || (r.values || []).length || c.vacuum || c.printer || this._cars.length || c.media_players.length);
     }
     _renderGraphs() {
       const el = this._$ && this._$('graphs'), r = this._c.room || {}; if (!el) return;
