@@ -1381,7 +1381,10 @@ class HomePanelCard extends HTMLElement {
     if (!v) { el.innerHTML = head + '<div class="wxmsg">Printer not found</div>'; return; }
     const cam = this._prS('camera', 'camera'), cov = this._prS('cover_image', 'image'), live = cam && cam.state !== 'unavailable' && cam.attributes.entity_picture;
     const pic = live ? cam.attributes.entity_picture + '&t=' + Date.now() : cov && cov.attributes.entity_picture;
-    const view = `<div class="prview">${pic ? `<img src="${esc(pic)}" alt="" onerror="this.style.display='none'">${live ? '<span class="prtag">LIVE</span>' : v.task ? '<span class="prtag">' + (v.busy ? 'PRINTING' : 'LAST PRINT') + '</span>' : ''}` : '<ha-icon icon="mdi:printer-3d"></ha-icon>'}</div>`;
+    const cpic = cov && cov.attributes.entity_picture, lastTag = v.task ? (v.busy ? 'PRINTING' : 'LAST PRINT') : '';
+    // if the live camera refuses (e.g. the printer isn't in LAN-only mode), fall back to the print's cover image
+    const fb = live && cpic ? `this.onerror=null;this.src='${esc(cpic)}';var t=this.nextElementSibling;if(t){${lastTag ? `t.textContent='${lastTag}'` : `t.remove()`}}` : `this.style.display='none'`;
+    const view = `<div class="prview">${pic ? `<img src="${esc(pic)}" alt="" onerror="${fb}">${live ? '<span class="prtag">LIVE</span>' : lastTag ? '<span class="prtag">' + lastTag + '</span>' : ''}` : '<ha-icon icon="mdi:printer-3d"></ha-icon>'}</div>`;
     const prog = v.busy || v.s === 'finish' || v.s === 'failed' ? `<div class="prprog"><div class="prt"><span>${esc(v.task || 'Print')}</span><span>${v.pg}%</span></div><div class="pbr"><i style="width:${v.pg}%;${v.s === 'failed' ? 'background:#e5484d' : v.s === 'pause' ? 'background:#d97706' : ''}"></i></div></div>` : '';
     const t = (suf) => { const e = this._prS(suf), n = e && parseFloat(e.state); return e && !isNaN(n) ? Math.round(n) + '°' : '—'; };
     const ly = this._prS('current_layer'), lt = this._prS('total_layer_count');
