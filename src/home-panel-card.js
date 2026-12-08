@@ -1,3 +1,23 @@
+/* Auto-update: wall tablets (Fully Kiosk) keep a page open for days, so a new build installed through HACS
+   never loads. Every 15 minutes, compare the ?v= tag this file was loaded with against the dashboard resource's
+   current tag, and reload the page (when no pop-up is open) once they differ. */
+if (!window.__hpcVerCheck) {
+  let self = ''; try { self = new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) {}
+  let last = 0, busy = false;
+  window.__hpcVerCheck = (card) => {
+    const h = card._hass, now = Date.now();
+    if (!self || busy || !h || now - last < 15 * 60e3) return;
+    last = now; busy = true;
+    h.callWS({ type: 'lovelace/resources' }).then(rs => {
+      const r = (rs || []).find(x => /home-panel-cards\.js/.test(x.url || ''));
+      let v = ''; try { v = r ? new URL(r.url, location.origin).searchParams.get('v') || '' : ''; } catch (e) {}
+      if (!v || v === self) return;
+      const go = () => { const sr = card.shadowRoot, open = sr && sr.querySelector('.ov.open, .pop.open');
+        if (open) setTimeout(go, 60e3); else location.reload(); };
+      go();
+    }).catch(() => {}).finally(() => { busy = false; });
+  };
+}
 /* home-panel-card — iOS-style wall tablet panel for Home Assistant */
 const ICON = {
   'clear-night': 'mdi:weather-night', cloudy: 'mdi:weather-cloudy', fog: 'mdi:weather-fog',
@@ -682,6 +702,7 @@ class HomePanelCard extends HTMLElement {
   set hass(h) {
     const first = !this._hass;
     this._hass = h;
+    window.__hpcVerCheck(this);
     if (!this._built) { this._build(); if (this.localName === 'home-panel-card' || this.localName === 'home-music-card') window.__hpcFit(this, this.shadowRoot.querySelector('.root'), 1380, 804); window.__hpcSwipe(this); }
     { const md = this._c.dark_mode || 'sun', sn = h.states[this._c.sun], td = !!(h.themes && h.themes.darkMode);
       this.classList.toggle('dark', md === 'dark' || (md === 'sun' ? (sn ? sn.state === 'below_horizon' : td) : md !== 'light' && td)); }
