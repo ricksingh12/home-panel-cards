@@ -1181,7 +1181,7 @@ class HomePanelCard extends HTMLElement {
     return `<span class="ptd">${t.days.map((x, j) => `<i class="${x.on ? 'on' : ''}${x.today ? ' td' : ''}${x.fut ? ' fu' : ''}" title="${x.azm != null ? Math.round(x.azm) + ' active zone min' : ''}">${L[j]}</i>`).join('')}</span>`; }
   _pWear(i) { const p = this._c.people[i] || {}, e = p.wearable_battery && this._st(p.wearable_battery), v = e ? parseFloat(e.state) : NaN;
     return isFinite(v) ? { lvl: Math.round(v), name: p.wearable_name || 'Fitbit' } : null; }
-  _pWearChip(w) { if (!w) return ''; const col = w.lvl < 20 ? '#e5484d' : w.lvl < 40 ? '#f0a43a' : 'var(--sub)';
+  _pWearChip(w) { if (!w) return ''; const col = w.lvl < 20 ? '#e5484d' : w.lvl < 50 ? '#f0a43a' : '#22a06b';
     return `<span class="pb pwb" style="color:${col}" title="${esc(w.name)} battery ${w.lvl}%"><ha-icon icon="mdi:watch-variant"></ha-icon>${w.lvl}<small>%</small></span>`; }
   _pSteps(v) { return v == null ? '—' : v >= 1000 ? (Math.round(v / 100) / 10).toLocaleString('en-GB') + 'k' : String(Math.round(v)); }
   _pBat(x, phone) {
@@ -1205,7 +1205,7 @@ class HomePanelCard extends HTMLElement {
     const when = x.upd ? (new Date(x.upd).toDateString() === new Date().toDateString() ? 'today ' + hm(x.upd) : new Date(x.upd).getDate() + ' ' + MON[new Date(x.upd).getMonth()] + ' ' + hm(x.upd)) + ' (' + ago(x.upd) + ')' : '—';
     el.innerHTML = this._ph('closeppl', this._pAv(x, 40), this._pHl(i) ? 'Location &amp; health' : 'Location', esc(x.name), esc(x.where)) + tabs + `
       ${has ? `<iframe class="pmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${q}&z=15&output=embed"></iframe>` : '<div class="wxmsg">No location shared yet</div>'}
-      <div class="pinfo"><span>Last location <b>${esc(when)}</b></span>${x.addr.length ? `<span>Address <b>${esc(x.addr.slice(0, 3).join(', '))}</b></span>` : ''}${x.acc ? `<span>Accuracy <b>±${Math.round(x.acc)} m</b></span>` : ''}${x.lvl != null ? `<span>Battery <b>${x.lvl}%${x.chg ? ' · charging' : ''}</b></span>` : ''}${(w => w ? `<span>${esc(w.name)} <b${w.lvl < 20 ? ' style="color:#e5484d"' : ''}>${w.lvl}%</b></span>` : '')(this._pWear(i))}</div>
+      <div class="pinfo"><span>Last location <b>${esc(when)}</b></span>${x.addr.length ? `<span>Address <b>${esc(x.addr.slice(0, 3).join(', '))}</b></span>` : ''}${x.acc ? `<span>Accuracy <b>±${Math.round(x.acc)} m</b></span>` : ''}${x.lvl != null ? `<span>Battery <b>${x.lvl}%${x.chg ? ' · charging' : ''}</b></span>` : ''}${(w => w ? `<span>${esc(w.name)} <b style="color:${w.lvl < 20 ? '#e5484d' : w.lvl < 50 ? '#f0a43a' : '#22a06b'}">${w.lvl}%</b></span>` : '')(this._pWear(i))}</div>
       ${(h => { if (!h) return ''; const pct = h.steps != null ? Math.min(100, h.steps / h.goal * 100) : 0, sm = h.sleep != null ? Math.round(h.sleep * 60) : null;
         return `<div class="phsec" data-act="phealth"><div class="phst"><ha-icon icon="mdi:shoe-print" style="color:#22a06b"></ha-icon><div><b>${h.steps != null ? Math.round(h.steps).toLocaleString('en-GB') : '—'}</b><span>Steps today · goal ${h.goal.toLocaleString('en-GB')}</span><i class="phbar"><i style="width:${pct.toFixed(0)}%;background:${pct >= 100 ? '#22a06b' : '#3b82f6'}"></i></i></div></div>
           <div class="phst"><ha-icon icon="mdi:sleep" style="color:#8b5cf6"></ha-icon><div><b>${sm != null ? Math.floor(sm / 60) + '<small>h</small> ' + String(sm % 60).padStart(2, '0') + '<small>m</small>' : '—'}</b><span>Sleep last night</span></div></div>
