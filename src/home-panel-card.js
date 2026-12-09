@@ -563,7 +563,8 @@ const PPLCSS = `.ppl{flex:0 0 auto;padding:12px 14px;display:grid;grid-template-
 .px .pl{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}.px .pl.old{color:#d97706}
 .pbs{display:flex;align-items:center;column-gap:7px;flex-wrap:wrap;white-space:nowrap}.phr{position:relative;display:flex;flex:0 0 auto;border-radius:50%;padding:4px}.phr::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--hc,#22a06b) var(--p),var(--line) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}.cacts .pgo{margin-top:0}.phl{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700;margin-top:2px;color:var(--sub)}.phl ha-icon{--mdc-icon-size:14px}.phl.ok{color:#22a06b}
 .phsec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;cursor:pointer}.phst{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border-radius:16px;padding:12px 14px;min-width:0}.phst>ha-icon{--mdc-icon-size:22px;flex:0 0 auto;margin-top:2px}.phst>div{min-width:0;flex:1}
-.phst b{display:block;font-size:20px;font-weight:700;line-height:1.15}.phst b small{font-size:12px;font-weight:600;color:var(--sub)}.phst span{display:block;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phbar{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.phbar i{display:block;height:100%;border-radius:3px}
+.phst b{display:block;font-size:20px;font-weight:700;line-height:1.15}.phst b small{font-size:12px;font-weight:600;color:var(--sub)}.phst span{display:block;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phtr{grid-column:1/-1;align-items:center}.phtr>div{flex:0 1 auto}.phst .ptd{display:flex;gap:6px;margin:0 0 0 auto;overflow:visible}.ptd i{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700;color:var(--sub);background:var(--line)}.ptd i.on{background:#f0a43a;color:#fff}.ptd i.td{box-shadow:inset 0 0 0 2px var(--text)}.ptd i.fu{opacity:.45}
+.phbar{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.phbar i{display:block;height:100%;border-radius:3px}
 .pb{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700;margin-top:2px}.pb ha-icon{--mdc-icon-size:15px}
 .pmap{width:100%;height:min(46vh,380px);border:0;border-radius:18px;margin-top:14px;background:var(--card2);display:block}
 .pinfo{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:13px;color:var(--sub)}.pinfo b{color:var(--text);font-weight:600}
@@ -709,6 +710,7 @@ class HomePanelCard extends HTMLElement {
     if (first || this._conn !== h.connection) this._subscribe();
     if (first) { this._fetchCal(); this._fetchTfl(); this._fetchPop(); this._fetchEnergy(); this._fetchHvo(); }
     this._dbWatch(first);
+    if ((this._c.people || []).some(p => p.health) && Date.now() - (this._trnAt || 0) > 15 * 60e3) this._fetchTrain();
     this._update();
   }
   connectedCallback() {
@@ -835,7 +837,7 @@ class HomePanelCard extends HTMLElement {
     if ((this._c.inside_temperatures || []).length) { const w = this._st(this._c.weather), hs = JSON.stringify([...this._c.inside_temperatures.map(id => (this._st(id) || {}).state), w && w.attributes.temperature]); if (hs !== this._sig.hvo) { this._sig.hvo = hs; this._renderHvo(); } }
     const csig = JSON.stringify(this._c.cameras.map(c => { const e = this._st(c.entity), mo = c.motion && this._st(c.motion); return [e && e.state, mo && mo.last_changed]; }));
     if (csig !== this._sig.cams) { this._sig.cams = csig; this._updateCams(); }
-    if ((this._c.people || []).length) { const psig = JSON.stringify(this._c.people.map(p => [p.tracker, p.battery, p.battery_state, p.geocoded, p.permission, ...(p.health ? ['steps', 'time_asleep', 'resting_heart_rate'].map(k => p.health + k) : [])].map(id => { const e = id && this._st(id); return e && [e.state, e.last_updated, e.attributes.latitude]; }))) + Math.floor(Date.now() / 60000);
+    if ((this._c.people || []).length) { const psig = JSON.stringify(this._c.people.map(p => [p.tracker, p.battery, p.battery_state, p.geocoded, p.permission, ...(p.health ? ['steps', 'time_asleep', 'resting_heart_rate', 'active_zone_minutes', 'vigorous_activity'].map(k => p.health + k) : [])].map(id => { const e = id && this._st(id); return e && [e.state, e.last_updated, e.attributes.latitude]; }))) + Math.floor(Date.now() / 60000) + '|' + (this._trnAt || 0);
       if (psig !== this._sig.ppl) { this._sig.ppl = psig; this._renderPeople(); if (this._pplOpen != null) this._renderPeoplePop(); } }
     if (this._c.vacuum) { const V = this._c.vacuum, vsg = JSON.stringify([V.entity, V.mode, V.state, V.error].map(id => { const e = id && this._st(id); return e && [e.state, e.attributes.fan_speed]; }));
       if (vsg !== this._sig.vac) { this._sig.vac = vsg; this._renderVac(); if (this._vacOpen) this._renderVacPop(); } }
@@ -1152,6 +1154,31 @@ class HomePanelCard extends HTMLElement {
     const h = { steps: n('steps'), sleep: n('time_asleep'), rhr: n('resting_heart_rate'), goal: p.step_goal || this._c.step_goal || 10000, sleep_goal: this._c.sleep_goal || 8 };
     return h.steps == null && h.sleep == null && h.rhr == null ? null : h;
   }
+  /* training this week: a day counts as a session when Fitbit's active zone minutes reach training_azm (20)
+     or vigorous minutes reach training_vigorous (15); week runs Monday to today */
+  async _fetchTrain() {
+    if (this._trnBusy) return; this._trnBusy = true; this._trnAt = Date.now();
+    const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    const ids = (this._c.people || []).filter(p => p.health).flatMap(p => [p.health + 'active_zone_minutes', p.health + 'vigorous_activity']).filter(id => this._st(id));
+    try { this._trnStats = ids.length ? await this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: mon.toISOString(), period: 'day', statistic_ids: ids, types: ['change', 'max'] }) : {}; this._trnMon = mon.getTime(); }
+    catch (e) { this._trnStats = this._trnStats || {}; }
+    this._trnBusy = false; this._trnAt = Date.now();
+  }
+  _pTrain(i) {
+    const p = this._c.people[i] || {}, pre = p.health; if (!pre || !this._st(pre + 'active_zone_minutes')) return null;
+    const thr = this._c.training_azm || 20, vthr = this._c.training_vigorous || 15, goal = p.training_goal || this._c.training_goal || 3;
+    const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const val = (k, d) => { const id = pre + k; if (d.getTime() === today.getTime()) { const e = this._st(id), v = e ? parseFloat(e.state) : NaN; return isFinite(v) ? v : null; }
+      const r = ((this._trnStats || {})[id] || []).find(x => { const st = typeof x.start === 'number' ? x.start : Date.parse(x.start); return Math.abs(st - d.getTime()) < 3 * 3600e3; });
+      return r ? (r.change != null ? r.change : r.max) : null; };
+    const days = []; for (let j = 0; j < 7; j++) { const d = new Date(mon); d.setDate(mon.getDate() + j); const fut = d > today;
+      const azm = fut ? null : val('active_zone_minutes', d), vig = fut ? null : val('vigorous_activity', d);
+      days.push({ d, fut, today: d.getTime() === today.getTime(), azm, vig, on: !fut && ((azm || 0) >= thr || (vig || 0) >= vthr) }); }
+    return { count: days.filter(x => x.on).length, goal, days };
+  }
+  _pTrainDots(t) { const L = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return `<span class="ptd">${t.days.map((x, j) => `<i class="${x.on ? 'on' : ''}${x.today ? ' td' : ''}${x.fut ? ' fu' : ''}" title="${x.azm != null ? Math.round(x.azm) + ' active zone min' : ''}">${L[j]}</i>`).join('')}</span>`; }
   _pSteps(v) { return v == null ? '—' : v >= 1000 ? (Math.round(v / 100) / 10).toLocaleString('en-GB') + 'k' : String(Math.round(v)); }
   _pBat(x) {
     if (x.lvl == null) return '';
@@ -1164,7 +1191,7 @@ class HomePanelCard extends HTMLElement {
     el.innerHTML = this._c.people.map((_, i) => { const x = this._pInfo(i);
       const hl = this._pHl(i), hp = hl && hl.steps != null ? Math.min(100, hl.steps / hl.goal * 100) : null;
       return `<div class="pp" data-act="ppl" data-i="${i}">${hp != null ? `<span class="phr" style="--p:${hp.toFixed(1)}%;--hc:${hp >= 100 ? '#22a06b' : '#3b82f6'}">${this._pAv(x)}</span>` : this._pAv(x)}<div class="px"><div class="pn">${esc(x.name)}</div>
-        <div class="pl${x.old ? ' old' : ''}">${esc(x.where)}${x.upd ? ' · ' + ago(x.upd) : ''}</div><div class="pbs">${this._pBat(x)}${(h => h && h.steps != null ? `<span class="phl${h.steps >= h.goal ? ' ok' : ''}"><ha-icon icon="mdi:shoe-print"></ha-icon>${this._pSteps(h.steps)}</span>` : '')(this._pHl(i))}</div></div></div>`; }).join('');
+        <div class="pl${x.old ? ' old' : ''}">${esc(x.where)}${x.upd ? ' · ' + ago(x.upd) : ''}</div><div class="pbs">${this._pBat(x)}${(h => h && h.steps != null ? `<span class="phl${h.steps >= h.goal ? ' ok' : ''}"><ha-icon icon="mdi:shoe-print"></ha-icon>${this._pSteps(h.steps)}</span>` : '')(this._pHl(i))}${(t => t ? `<span class="phl${t.count >= t.goal ? ' ok' : ''}" title="Training sessions this week"><ha-icon icon="mdi:dumbbell"></ha-icon>${t.count}/${t.goal}</span>` : '')(this._pTrain(i))}</div></div></div>`; }).join('');
   }
   _renderPeoplePop() {
     const el = this._$('pplpop'), i = this._pplOpen || 0, x = this._pInfo(i); if (!el) return;
@@ -1178,7 +1205,7 @@ class HomePanelCard extends HTMLElement {
       ${(h => { if (!h) return ''; const pct = h.steps != null ? Math.min(100, h.steps / h.goal * 100) : 0, sm = h.sleep != null ? Math.round(h.sleep * 60) : null;
         return `<div class="phsec" data-act="phealth"><div class="phst"><ha-icon icon="mdi:shoe-print" style="color:#22a06b"></ha-icon><div><b>${h.steps != null ? Math.round(h.steps).toLocaleString('en-GB') : '—'}</b><span>Steps today · goal ${h.goal.toLocaleString('en-GB')}</span><i class="phbar"><i style="width:${pct.toFixed(0)}%;background:${pct >= 100 ? '#22a06b' : '#3b82f6'}"></i></i></div></div>
           <div class="phst"><ha-icon icon="mdi:sleep" style="color:#8b5cf6"></ha-icon><div><b>${sm != null ? Math.floor(sm / 60) + '<small>h</small> ' + String(sm % 60).padStart(2, '0') + '<small>m</small>' : '—'}</b><span>Sleep last night</span></div></div>
-          <div class="phst"><ha-icon icon="mdi:heart-pulse" style="color:#e5484d"></ha-icon><div><b>${h.rhr != null ? Math.round(h.rhr) + '<small> bpm</small>' : '—'}</b><span>Resting heart rate</span></div></div></div>`; })(this._pHl(i))}
+          <div class="phst"><ha-icon icon="mdi:heart-pulse" style="color:#e5484d"></ha-icon><div><b>${h.rhr != null ? Math.round(h.rhr) + '<small> bpm</small>' : '—'}</b><span>Resting heart rate</span></div></div>${(t => t ? `<div class="phst phtr"><ha-icon icon="mdi:dumbbell" style="color:#f0a43a"></ha-icon><div><b>${t.count}<small> of ${t.goal}</small></b><span>Training sessions this week</span></div>${this._pTrainDots(t)}</div>` : '')(this._pTrain(i))}</div>`; })(this._pHl(i))}
       ${x.limited ? '<div class="pwarn"><ha-icon icon="mdi:map-marker-alert-outline"></ha-icon>Location is only shared while the Home Assistant app is open on this phone, so it may be out of date.</div>' : x.old ? '<div class="pwarn"><ha-icon icon="mdi:clock-alert-outline"></ha-icon>This location is more than 6 hours old.</div>' : ''}
       ${has || fb || (this._pHl(i) && this._c.health_path) ? `<div class="cacts">${this._pHl(i) && this._c.health_path ? `<button data-act="phealth"><ha-icon icon="mdi:heart-pulse"></ha-icon>Health page</button>` : ''}${fb ? `<button class="${sent ? 'on' : ''}" data-act="pfind" data-i="${i}"${sent ? ' disabled' : ''}><ha-icon icon="${sent ? 'mdi:check' : 'mdi:volume-high'}"></ha-icon>${sent ? 'Playing sound on ' + esc(x.name) + "'s phone" : 'Find my phone'}</button>` : ''}${has ? `<a class="pgo" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener"><ha-icon icon="mdi:google-maps"></ha-icon>Open in Google Maps</a>` : ''}</div>` : ''}`;
   }

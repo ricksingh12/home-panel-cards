@@ -20,13 +20,14 @@ const HHL_CSS = `.hlr{position:relative;background:var(--bg);min-height:calc(100
 .hlbars .hlgl{position:absolute;left:0;right:0;border-top:1.5px dashed var(--sub);opacity:.45;pointer-events:none}.hlbars .hlgl span{position:absolute;right:0;top:-15px;font-size:10px;color:var(--sub);font-weight:700}
 .hlnl .card{opacity:.55;pointer-events:none}.hlnl .hlph .av{opacity:.6}
 .hlnote{font-size:12px;color:var(--sub);text-align:center;padding:10px 0 2px}
+.hltr .lbl ha-icon{--mdc-icon-size:18px}.hltrr{display:flex;align-items:center;gap:16px}.hltrr .hlbig{flex:0 0 auto}.hltrr .hlbig small{margin-left:4px}.hltd{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.hltd>div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.hltd i{width:30px;height:30px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;color:#fff;font-size:14px}.hltd .on i{background:#f0a43a}.hltd .td i{box-shadow:inset 0 0 0 2px var(--text)}.hltd .fu{opacity:.4}.hltd em{font-style:normal;font-size:11px;font-weight:600;color:var(--sub)}.hltd small{font-size:10.5px;color:var(--sub);min-height:1.2em;font-variant-numeric:tabular-nums}.hltr .hlnote{padding-top:6px}
 .hlcta{padding:22px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}.hlcta ha-icon{--mdc-icon-size:40px;color:var(--sub)}.hlcta b{font-size:17px}.hlcta span{font-size:13.5px;color:var(--sub);line-height:1.45;max-width:360px}
 @media (max-width:760px){.hlr{padding:12px}.hlg{grid-template-columns:1fr;gap:22px}.hlh h1{font-size:24px}.hlring{width:116px;height:116px}.hlring .c b{font-size:24px}.hlact{gap:14px;padding:14px}.hlst b{font-size:18px}.hl2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.hlbig{font-size:24px}}`;
 const hhE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const HH_KEYS = { steps: 'steps', distance: 'distance', active_calories: 'active_calories', total_calories: 'total_calories', floors: 'floors', asleep: 'time_asleep', awake: 'time_awake', in_bed: 'time_in_bed', fall_asleep: 'time_to_fall_asleep', resting_hr: 'resting_heart_rate', weight: 'weight', body_fat: 'body_fat' };
+const HH_KEYS = { steps: 'steps', distance: 'distance', active_calories: 'active_calories', total_calories: 'total_calories', floors: 'floors', asleep: 'time_asleep', awake: 'time_awake', in_bed: 'time_in_bed', fall_asleep: 'time_to_fall_asleep', resting_hr: 'resting_heart_rate', azm: 'active_zone_minutes', vigorous: 'vigorous_activity', weight: 'weight', body_fat: 'body_fat' };
 class HomeHealthCard extends HTMLElement {
   setConfig(c) {
-    this._c = Object.assign({ title: 'Health', sun: 'sun.sun', step_goal: 10000, sleep_goal: 8, show_body: true, people: [] }, c);
+    this._c = Object.assign({ title: 'Health', sun: 'sun.sun', step_goal: 10000, sleep_goal: 8, training_goal: 3, training_azm: 20, training_vigorous: 15, show_body: true, people: [] }, c);
     this._ppl = (this._c.people || []).map(p => { const o = Object.assign({}, p), pre = p.prefix || (p.name ? 'sensor.' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' : '');
       Object.keys(HH_KEYS).forEach(k => { if (!o[k] && pre) o[k] = pre + HH_KEYS[k]; }); if (o.device && !o.battery) o.battery = o.device + '_battery'; if (o.device && !o.sync) o.sync = o.device + '_last_sync_time'; return o; });
   }
@@ -58,7 +59,7 @@ class HomeHealthCard extends HTMLElement {
   /* 7 days of daily statistics: steps/sleep/heart rate */
   async _fetch() {
     if (!this._hass || this._busy) return; this._busy = true; this._sAt = Date.now();
-    const ids = this._ppl.flatMap(p => [p.steps, p.asleep, p.resting_hr]).filter(id => id && this._st(id));
+    const ids = this._ppl.flatMap(p => [p.steps, p.asleep, p.resting_hr, p.azm, p.vigorous]).filter(id => id && this._st(id));
     const st = new Date(); st.setHours(0, 0, 0, 0); st.setDate(st.getDate() - 6);
     try { this._stats = ids.length ? await this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: st.toISOString(), period: 'day', statistic_ids: ids, types: ['max', 'mean', 'change'] }) : {}; }
     catch (e) { this._stats = this._stats || {}; }
@@ -76,6 +77,22 @@ class HomeHealthCard extends HTMLElement {
     const D = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     return `<div class="hlbars">${goal ? `<div class="hlgl" style="bottom:${(goal / mx * 72 + 21).toFixed(1)}px"><span>${hhE(fmt(goal))}</span></div>` : ''}${vals.map((v, i) => `<div class="b"><small>${v != null ? hhE(fmt(v)) : ''}</small><i style="height:${v != null ? Math.max(3, v / mx * 72) : 3}px;background:${v == null ? 'var(--card2)' : col};opacity:${goal && v != null && v < goal ? .55 : 1}"></i><em class="${i === 6 ? 't' : ''}">${i === 6 ? 'Today' : D[days[i].getDay()]}</em></div>`).join('')}</div>`
       + (note && have.length < 3 ? '<div class="hlnote">History builds up over the next few days</div>' : '');
+  }
+  /* training sessions this week (Monday to today): a day counts when active zone minutes reach training_azm or vigorous minutes reach training_vigorous */
+  _train(p) {
+    if (!this._st(p.azm)) return null;
+    const c = this._c, az = this._series(p.azm, 'change'), vg = this._st(p.vigorous) ? this._series(p.vigorous, 'change') : az.map(() => null), days = this._days();
+    const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    const wk = []; for (let j = 0; j < 7; j++) { const d = new Date(mon); d.setDate(mon.getDate() + j); const k = days.findIndex(x => x.getTime() === d.getTime());
+      const a = k >= 0 ? az[k] : null, v = k >= 0 ? vg[k] : null, fut = k < 0;
+      wk.push({ a, fut, td: k === 6, on: !fut && ((a || 0) >= c.training_azm || (v || 0) >= c.training_vigorous) }); }
+    return { n: wk.filter(x => x.on).length, goal: p.training_goal || c.training_goal, wk };
+  }
+  _trainCard(p, A) {
+    const t = this._train(p); if (!t) return '';
+    const L = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return `<div class="card hlch hltr" ${A(p.azm)}><div class="lbl" title="A session is a day with ${this._c.training_azm}+ active zone minutes or ${this._c.training_vigorous}+ vigorous minutes (Fitbit)">Training · this week <span>${t.n >= t.goal ? 'Goal met 🎉' : 'Goal ' + t.goal + ' · days with ' + this._c.training_azm + '+ active zone min'}</span></div>
+      <div class="hltrr"><div class="hlbig">${t.n}<small>of ${t.goal}</small></div><div class="hltd">${t.wk.map((x, j) => `<div class="${x.on ? 'on' : ''}${x.td ? ' td' : ''}${x.fut ? ' fu' : ''}"><i>${x.on ? '✓' : ''}</i><em>${L[j]}</em><small>${x.a != null ? Math.round(x.a) + 'm' : ''}</small></div>`).join('')}</div></div></div>`;
   }
   _hm(h) { if (h == null) return '—'; const m = Math.round(h * 60); return `${Math.floor(m / 60)}<small>h</small>${String(m % 60).padStart(2, '0')}<small>m</small>`; }
   _ago(t) { const s = (Date.now() - Date.parse(t)) / 1000; if (!isFinite(s)) return ''; return s < 90 ? 'just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : s < 86400 ? Math.round(s / 3600) + 'h ago' : Math.round(s / 86400) + 'd ago'; }
@@ -102,6 +119,7 @@ class HomeHealthCard extends HTMLElement {
         <div class="card hlc" ${A(p.resting_hr)}><div class="lbl"><ha-icon icon="mdi:heart-pulse" style="color:#e5484d"></ha-icon>Resting HR</div><div class="hlbig">${rhr != null ? Math.round(rhr) : '—'}<small>bpm</small></div>
           <div class="hlsub">${rAvg != null && rhr != null ? (Math.abs(rhr - rAvg) < 1 ? 'Steady vs last week' : (rhr > rAvg ? '▲ ' : '▼ ') + Math.abs(Math.round(rhr - rAvg)) + ' vs 7-day avg') : 'Daily resting rate'}</div>
           ${c.show_body && (wt != null || bf != null) ? `<div class="hlsub" style="margin-top:10px"><b style="color:var(--text);font-weight:600">${wt != null ? (Math.round(wt * 10) / 10) + ' kg' : ''}</b>${bf != null ? ' · ' + (Math.round(bf * 10) / 10) + '% fat' : ''}</div>` : ''}</div></div>
+      ${this._trainCard(p, A)}
       <div class="card hlch"><div class="lbl">Steps · 7 days <span>Goal ${goal.toLocaleString('en-GB')}</span></div>${this._bars(this._series(p.steps, 'change'), stepCol, goal, x => x >= 1000 ? (Math.round(x / 100) / 10) + 'k' : Math.round(x), !nl)}</div>
       <div class="card hlch"><div class="lbl">Sleep · 7 days <span>Goal ${sg}h</span></div>${this._bars(this._series(p.asleep, 'max'), sleepCol, sg, x => { const m = Math.round(x * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }, !nl)}</div>
     </div>`;
