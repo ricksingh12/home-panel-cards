@@ -2,7 +2,7 @@
    One card, two modes:
    - home:  config has `rooms` (list of floors) → chips, greeting, shortcuts, people, room tiles
    - room:  config has `room` → chips with back, temperature/humidity graphs, every device in the room */
-const HRC_CSS = `:host{display:block}
+const HRC_CSS = `:host{display:block}.rc .dlv{flex:0 0 auto;min-height:0}
 .rc.wl{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.rc.wl .rcw{gap:12px}
 .rc .wh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 4px 0}.rc .wgr{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.08}.rc .wdt{font-size:14px;color:var(--sub);font-weight:500;margin-top:5px}
 .rc .wwx{text-align:right;cursor:pointer;flex:0 0 auto;font-size:12px;color:var(--sub);font-weight:500;line-height:1.45}.rc .wwx b{display:block;font-size:32px;font-weight:300;letter-spacing:-.04em;color:var(--text);line-height:1.1}
@@ -112,6 +112,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         <div class="chips wch" id="wch"></div>
         <div class="wgd"><div class="card ww" id="wppl"></div><div class="card ww" id="wclim"></div>${this._cars.length ? '<div class="card ww" id="wcar" data-act="car" data-i="0"></div>' : ''}${c.energy ? '<div class="card ww" id="wen" data-act="en"></div>' : ''}</div>
         ${(c.calendars || []).length ? '<div class="card hc hev" id="hev" data-act="cal"></div>' : ''}
+        ${this._dlvCfg() ? '<div class="card dlv" id="dlv" data-act="dlv"></div>' : ''}
         <div id="wfl"></div><nav class="wtab" id="wtab"></nav>` : this._mode === 'home' ? `
         <div class="hh"><div class="hhx"><div class="hwel" id="hwel"></div><div class="hdt" id="hdt"></div></div><div class="havs" id="havs"></div></div>
         <div class="hbar"><div class="hnav" id="nav"></div><div class="htmp" id="htmp"></div></div>
@@ -145,6 +146,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         <div class="ov" id="alov" data-act="closebg"><div class="pop apop" id="alpop"></div></div>
         <div class="ov" id="vacov" data-act="closebg"><div class="pop" id="vacpop"></div></div>
         <div class="ov" id="prnov" data-act="closebg"><div class="pop" id="prnpop"></div></div>
+        ${this._mode === 'home' && this._dlvCfg() ? '<div class="ov" id="dlvov" data-act="closebg"><div class="pop" id="dlvpop" style="width:min(92%,600px)"></div></div>' : ''}
         <div class="ov frmov" id="frmov" data-act="closefrm"><div class="pop frmpop" id="frmpop" data-act="noop"></div></div>
         <div class="ov camov" id="camov" data-act="closebg"><div class="pop" id="campop"></div></div>
         <div class="ov" id="pplov" data-act="closebg"><div class="pop" id="pplpop"></div></div>
