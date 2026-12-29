@@ -2,7 +2,7 @@
    One card, two modes:
    - home:  config has `rooms` (list of floors) → chips, greeting, shortcuts, people, room tiles
    - room:  config has `room` → chips with back, temperature/humidity graphs, every device in the room */
-const HRC_CSS = `:host{display:block}.rc .dlv{flex:0 0 auto;min-height:0}
+const HRC_CSS = `:host{display:block}.rc .wpf{display:flex!important;gap:8px;margin-top:2px;font-size:11px;opacity:.8}.rc .wpf em{font-style:normal;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.rc .wpf ha-icon{--mdc-icon-size:12px}.rc .dlv{flex:0 0 auto;min-height:0}
 .rc.wl{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.rc.wl .rcw{gap:12px}
 .rc .wh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 4px 0}.rc .wgr{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.08}.rc .wdt{font-size:14px;color:var(--sub);font-weight:500;margin-top:5px}
 .rc .wwx{text-align:right;cursor:pointer;flex:0 0 auto;font-size:12px;color:var(--sub);font-weight:500;line-height:1.45}.rc .wwx b{display:block;font-size:32px;font-weight:300;letter-spacing:-.04em;color:var(--text);line-height:1.1}
@@ -113,6 +113,7 @@ customElements.whenDefined('home-panel-card').then(() => {
         <div class="wgd"><div class="card ww" id="wppl"></div><div class="card ww" id="wclim"></div>${this._cars.length ? '<div class="card ww" id="wcar" data-act="car" data-i="0"></div>' : ''}${c.energy ? '<div class="card ww" id="wen" data-act="en"></div>' : ''}</div>
         ${(c.calendars || []).length ? '<div class="card hc hev" id="hev" data-act="cal"></div>' : ''}
         ${this._dlvCfg() ? '<div class="card dlv" id="dlv" data-act="dlv"></div>' : ''}
+        ${c.printer ? '<div class="card prn" id="prn" data-act="prn"></div>' : ''}
         <div id="wfl"></div><nav class="wtab" id="wtab"></nav>` : this._mode === 'home' ? `
         <div class="hh"><div class="hhx"><div class="hwel" id="hwel"></div><div class="hdt" id="hdt"></div></div><div class="havs" id="havs"></div></div>
         <div class="hbar"><div class="hnav" id="nav"></div><div class="htmp" id="htmp"></div></div>
@@ -193,10 +194,17 @@ customElements.whenDefined('home-panel-card').then(() => {
       if (sec === 0) { this._update(true); if (!this._pop || Date.now() - this._pop.at > 1800000) this._fetchPop(); }
       if (sec % 5 === 0) this._mdProg();
     }
+    _wpFit(i) {
+      const h = this._pHl ? this._pHl(i) : null, t = this._pTrain ? this._pTrain(i) : null, w = this._pWear ? this._pWear(i) : null, out = [];
+      if (h && h.steps != null) out.push(`<em style="color:${h.steps >= h.goal ? '#22a06b' : 'inherit'}"><ha-icon icon="mdi:shoe-print"></ha-icon>${this._pSteps(h.steps)}</em>`);
+      if (t) out.push(`<em style="color:${t.count >= t.goal ? '#22a06b' : 'inherit'}"><ha-icon icon="mdi:dumbbell"></ha-icon>${t.count}/${t.goal}</em>`);
+      if (w) out.push(`<em style="color:${w.lvl < 20 ? '#e5484d' : w.lvl < 50 ? '#f0a43a' : 'inherit'}"><ha-icon icon="mdi:watch-variant"></ha-icon>${w.lvl}%</em>`);
+      return out.length ? `<span class="wpf">${out.join('')}</span>` : '';
+    }
     /* ---------- data ---------- */
     _watch() {
       const c = this._c, r = c.room || {}, out = [c.sun, c.weather, c.alarm && c.alarm.entity];
-      if (this._mode === 'home') { (c.people || []).forEach(p => out.push(p.tracker, p.person, p.geocoded, p.battery)); (c.heating || []).forEach(h => out.push(h.entity)); if (c.alarm) (c.alarm.doors || []).forEach(d => out.push(d.entity || d)); if (c.energy) out.push(c.energy.live_power, c.energy.live_rate, c.energy.today_electricity_cost); this._cars.forEach(k => out.push(k.battery, k.charging, k.power)); (c.rooms || []).forEach(f => (f.rooms || []).forEach(x => out.push(x.temperature, ...ids(x.lights).map(l => l.entity)))); }
+      if (this._mode === 'home') { (c.people || []).forEach(p => out.push(p.tracker, p.person, p.geocoded, p.battery, p.wearable_battery, p.health && p.health + 'steps', p.health && p.health + 'active_zone_minutes', p.health && p.health + 'vigorous_activity')); (c.heating || []).forEach(h => out.push(h.entity)); if (c.alarm) (c.alarm.doors || []).forEach(d => out.push(d.entity || d)); if (c.energy) out.push(c.energy.live_power, c.energy.live_rate, c.energy.today_electricity_cost); this._cars.forEach(k => out.push(k.battery, k.charging, k.power)); (c.rooms || []).forEach(f => (f.rooms || []).forEach(x => out.push(x.temperature, ...ids(x.lights).map(l => l.entity)))); }
       else { out.push(r.temperature, r.humidity, r.climate, ...ids(r.lights).map(l => l.entity), ...ids(r.switches).map(l => l.entity), ...(r.remotes || []).map(l => l.entity), ...ids(r.sensors).map(l => l.entity), ...ids(r.values).map(l => l.entity), ...c.media_players, ...c.cameras.flatMap(x => [x.entity, x.motion])); }
       return out.filter(Boolean);
     }
@@ -212,6 +220,7 @@ customElements.whenDefined('home-panel-card').then(() => {
       if (this._cars.length) { const vs = JSON.stringify([window.__HPC_HVSIG(this), this._cars.map(k => Object.keys(k).map(x => { const e = typeof k[x] === 'string' && this._st(k[x]); return e && [e.state, e.last_updated]; }))]); if (vs !== this._sig.car) { this._sig.car = vs; this._renderCar(); if (this._carOpen) this._renderCarPop(); } }
       if (this._c.vacuum) { const V = this._c.vacuum, vs = JSON.stringify([V.entity, V.mode, V.state, V.error].map(id => { const e = id && this._st(id); return e && [e.state, e.attributes.fan_speed]; })); if (vs !== this._sig.vac) { this._sig.vac = vs; this._renderVac(); if (this._vacOpen) this._renderVacPop(); } }
       this._prnUpd();
+      if (this._mode === 'home' && this._dlvCfg()) { const ds = new Date().toDateString(); if (ds !== this._sig.dlvd) { this._sig.dlvd = ds; this._renderDlv(); if (this._dlvOpen) this._renderDlvPop(); } }
       if (this._c.cameras.length) { const cs = JSON.stringify(this._c.cameras.map(c => { const e = this._st(c.entity), mo = c.motion && this._st(c.motion); return [e && e.state, mo && mo.state, mo && mo.last_changed]; })); if (cs !== this._sig.cams) { this._sig.cams = cs; this._updateCams(); } }
       if (this._npOpen) this._renderNp();
       if (this._mode === 'room' && Date.now() - this._histAt > 600000) this._fetchHist();
@@ -342,7 +351,7 @@ customElements.whenDefined('home-panel-card').then(() => {
       // people
       $('wppl').innerHTML = `<div class="wt"><ha-icon icon="mdi:account-outline"></ha-icon>Home</div>` + (c.people || []).map((_, i) => { const x = this._pInfo(i), t = x.p.tracker && this._st(x.p.tracker), home = t && t.state === 'home', unk = !t || /unknown|unavailable/.test(t.state);
         const cols = ['#3b82f6', '#a855f7', '#e5484d', '#eab308', '#22a06b'];
-        return `<div class="wp" data-act="ppl" data-i="${i}"><span class="wav" style="background:${cols[i % 5]}">${x.pic ? `<img src="${E(x.pic)}" alt="">` : E((x.name || '?').charAt(0))}<i style="background:${home ? '#22a06b' : unk ? '#8a8f98' : '#3b82f6'}"></i></span><div class="wpx"><b>${E(x.name)}</b><span>${E(x.where)}${x.lvl != null ? ' · ' + x.lvl + '%' : ''}</span></div></div>`; }).join('');
+        return `<div class="wp" data-act="ppl" data-i="${i}"><span class="wav" style="background:${cols[i % 5]}">${x.pic ? `<img src="${E(x.pic)}" alt="">` : E((x.name || '?').charAt(0))}<i style="background:${home ? '#22a06b' : unk ? '#8a8f98' : '#3b82f6'}"></i></span><div class="wpx"><b>${E(x.name)}</b><span>${E(x.where)}${x.lvl != null ? ' · ' + x.lvl + '%' : ''}</span>${this._wpFit(i)}</div></div>`; }).join('');
       // climate
       const cl = (c.heating || []).length ? c.heating.slice(0, 4).map(x => { const e = this._st(x.entity), a = e ? e.attributes : {}; return { id: x.entity, n: x.name || a.friendly_name, v: a.current_temperature, hot: a.hvac_action === 'heating' }; })
         : (c.rooms || []).flatMap(f => f.rooms || []).filter(r => r.temperature).filter((r, i, a) => a.findIndex(y => y.temperature === r.temperature) === i).slice(0, 4).map(r => ({ id: r.temperature, n: r.name, v: this._val(r.temperature, 1), hot: false }));
