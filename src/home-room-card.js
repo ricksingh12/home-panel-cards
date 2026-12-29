@@ -2,7 +2,7 @@
    One card, two modes:
    - home:  config has `rooms` (list of floors) → chips, greeting, shortcuts, people, room tiles
    - room:  config has `room` → chips with back, temperature/humidity graphs, every device in the room */
-const HRC_CSS = `:host{display:block}@media (max-width:600px){.rc .wgd>.ww:last-child:nth-child(odd){grid-column:1 / -1;min-height:0}.rc .wgd>.ww:last-child:nth-child(odd) .wbig{margin-top:6px}}.rc .wln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc .wpb{height:6px;border-radius:3px;background:rgba(127,127,127,.18);margin-top:6px;overflow:hidden}.rc .wpb i{display:block;height:100%;border-radius:3px}.rc .wpf{display:flex!important;flex-wrap:wrap;gap:4px;margin-top:3px;font-size:11px;font-weight:600;white-space:normal!important;overflow:visible!important}.rc .wpf em{font-style:normal;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;background:var(--card2,rgba(127,127,127,.12));border-radius:999px;padding:1px 6px 1px 4px;color:var(--text)}.rc .wpf ha-icon{--mdc-icon-size:12px;opacity:.7}.rc .wring{position:relative;width:42px;height:42px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}.rc .wring svg{position:absolute;inset:0;width:100%;height:100%}.rc .wring .wrt{fill:none;stroke:rgba(127,127,127,.22);stroke-width:3.5}.rc .wring .wrv{fill:none;stroke-width:3.5;stroke-linecap:round}.rc .wring .wav{width:30px;height:30px;font-size:12px}.rc .wpx b small{font-size:12px;color:var(--sub);font-weight:500}.rc .dlv{flex:0 0 auto;min-height:0}
+const HRC_CSS = `:host{display:block}.rc .wpf{display:flex!important;flex-wrap:wrap;gap:4px;margin-top:3px;font-size:11px;font-weight:600;white-space:normal!important;overflow:visible!important}.rc .wpf em{font-style:normal;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;background:var(--card2,rgba(127,127,127,.12));border-radius:999px;padding:1px 6px 1px 4px;color:var(--text)}.rc .wpf ha-icon{--mdc-icon-size:12px;opacity:.7}.rc .wring{position:relative;width:42px;height:42px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}.rc .wring svg{position:absolute;inset:0;width:100%;height:100%}.rc .wring .wrt{fill:none;stroke:rgba(127,127,127,.22);stroke-width:3.5}.rc .wring .wrv{fill:none;stroke-width:3.5;stroke-linecap:round}.rc .wring .wav{width:30px;height:30px;font-size:12px}.rc .wpx b small{font-size:12px;color:var(--sub);font-weight:500}.rc .dlv{flex:0 0 auto;min-height:0}
 .rc.wl{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.rc.wl .rcw{gap:12px}
 .rc .wh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 4px 0}.rc .whx{min-width:0}.rc .wgr{font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc .wdt{font-size:12px;color:var(--sub);font-weight:500;margin-top:1px}
 .rc .wwx{display:flex;gap:6px;cursor:pointer;flex:0 0 auto}.rc .wxc{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 11px;border-radius:999px;background:var(--card,rgba(127,127,127,.12));font-size:14px;font-weight:600;color:var(--text);white-space:nowrap}.rc .wxc.s{color:var(--sub);font-weight:500;font-size:13px}.rc .wxc ha-icon{--mdc-icon-size:17px}.rc .wwx b{display:block;font-size:32px;font-weight:300;letter-spacing:-.04em;color:var(--text);line-height:1.1}
@@ -110,9 +110,10 @@ customElements.whenDefined('home-panel-card').then(() => {
       const body = this._wl ? `
         <div class="wh"><div class="whx"><div class="wgr" id="wgr"></div><div class="wdt" id="wdt"></div></div><div class="wwx" id="wwx" data-act="wx"></div></div>
         <div class="chips wch" id="wch"></div>
-        <div class="wgd"><div class="card ww" id="wppl"></div><div class="card ww" id="wclim"></div>${this._cars.length ? '<div class="card ww" id="wcar" data-act="car" data-i="0"></div>' : ''}${c.energy ? '<div class="card ww" id="wen" data-act="en"></div>' : ''}${c.printer ? '<div class="card ww wprn" id="wprn" data-act="prn"></div>' : ''}</div>
+        <div class="wgd"><div class="card ww" id="wppl"></div><div class="card ww" id="wclim"></div>${this._cars.length ? '<div class="card ww" id="wcar" data-act="car" data-i="0"></div>' : ''}${c.energy ? '<div class="card ww" id="wen" data-act="en"></div>' : ''}</div>
         ${(c.calendars || []).length ? '<div class="card hc hev" id="hev" data-act="cal"></div>' : ''}
         ${this._dlvCfg() ? '<div class="card dlv" id="dlv" data-act="dlv"></div>' : ''}
+        ${c.printer ? '<div class="card prn" id="prn" data-act="prn"></div>' : ''}
         <div id="wfl"></div><nav class="wtab" id="wtab"></nav>` : this._mode === 'home' ? `
         <div class="hh"><div class="hhx"><div class="hwel" id="hwel"></div><div class="hdt" id="hdt"></div></div><div class="havs" id="havs"></div></div>
         <div class="hbar"><div class="hnav" id="nav"></div><div class="htmp" id="htmp"></div></div>
@@ -199,17 +200,6 @@ customElements.whenDefined('home-panel-card').then(() => {
       if (w) out.push(`<em style="color:${w.lvl < 20 ? '#e5484d' : w.lvl < 50 ? '#f0a43a' : '#22a06b'}" title="${E(w.name)} battery"><ha-icon icon="mdi:watch-variant"></ha-icon>${w.lvl}%</em>`);
       if (x && x.lvl != null && x.lvl < 20) out.push(`<em style="${x.lvl < 20 ? 'color:#e5484d' : ''}" title="Phone battery"><ha-icon icon="mdi:cellphone"></ha-icon>${x.lvl}%</em>`);
       return out.length ? `<span class="wpf">${out.join('')}</span>` : '';
-    }
-    _renderPrn() {
-      const el = this._$ && this._$('wprn'); if (!el) return super._renderPrn(); const v = this._prInfo();
-      const hd = `<div class="wt"><ha-icon icon="${v && v.err ? 'mdi:printer-3d-nozzle-alert' : v && v.busy ? 'mdi:printer-3d-nozzle' : 'mdi:printer-3d'}"></ha-icon>3D printer</div>`;
-      if (!v) { el.innerHTML = hd + '<div class="wln">Not found</div>'; return; }
-      const col = v.err || v.s === 'failed' ? '#e5484d' : v.s === 'running' || v.s === 'prepare' ? '#3b82f6' : v.s === 'pause' ? '#f0a43a' : v.s === 'finish' ? '#22a06b' : 'var(--sub)';
-      const run = v.s === 'running' || v.s === 'pause';
-      const big = v.err ? 'Check printer' : run ? v.pg + '<small>%</small>' : E(v.label);
-      const sub = [E(v.name), v.task ? E(v.task) : ''].filter(Boolean).join(' · ');
-      const tail = run ? [v.left ? v.left + ' left' : '', v.fin ? 'done ' + v.fin : ''].filter(Boolean).join(' · ') : '';
-      el.innerHTML = hd + `<div class="wln">${sub}</div><div class="wbig" style="color:${col}${run ? '' : ';font-size:24px'}">${big}</div>${run ? `<div class="wpb"><i style="width:${v.pg}%;background:${col}"></i></div>` : ''}${tail ? `<div class="wln" style="margin-top:4px">${E(tail)}</div>` : ''}`;
     }
     /* ---------- data ---------- */
     _watch() {
